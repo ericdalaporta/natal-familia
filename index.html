@@ -32,8 +32,10 @@ button:focus-visible{outline:2px solid ivory;outline-offset:2px}
 #effects{overflow:hidden}
 #effects .flake{animation:drift var(--period) linear infinite}
 @keyframes drift{0%{transform:translate(0,0)}50%{transform:translate(9px,390px)}100%{transform:translate(0,780px)}}
-.light .orb-turn,.light .rim-light,.light .cover-book-core .glow{animation:none}
-.light .portrait-swing{animation-duration:7s}
+/* No celular, animar apenas a página inteira durante a troca. */
+.light article svg *,.light #effects .flake{animation:none!important}
+.light #fold{display:none}
+@media(max-width:768px){body::before{filter:none}}
 @media(pointer:coarse){body::before{filter:none}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}#effects .flake{display:none}}
 .tree-grow{transform-box:fill-box;transform-origin:center bottom;animation:grow-tree .68s cubic-bezier(.21,.74,.32,1) both}
@@ -487,7 +489,7 @@ const sound=document.querySelector('#sound')
 const music=document.querySelector('#music')
 const fold=document.querySelector('#fold')
 const light=!!(navigator.connection?.saveData || navigator.deviceMemory<=4 ||
-  navigator.hardwareConcurrency<=4 || matchMedia('(pointer:coarse)').matches)
+  navigator.hardwareConcurrency<=4 || matchMedia('(any-pointer:coarse), (max-width:768px)').matches)
 if(light)main.classList.add('light')
 let started=false,quiet=false,context,paperBuffer
 music.volume=.55
@@ -615,18 +617,23 @@ async function go(next){
   if(next<0||next>total||next===page||busy)return
   busy=true
   if(!started)play()
-  playPageSound()
+  if(!light)playPageSound()
   const old=panel,dest=makePanel(next),dir=Math.sign(next-page),opening=page===0
   const focus=old.contains(document.activeElement)
   const turn={old,dest,dir,opening,lid:old.querySelector('.cover-lid')}
   const theme=dir>0&&next>=2?groups[next-2]?.theme:null
   old.inert=dest.inert=true
   dest.classList.add('tree-wait','notes-wait')
-  if(opening&&!reduced.matches)dest.style.opacity='0'
+  const fullMotion=!light&&!reduced.matches
+  if(opening&&fullMotion)dest.style.opacity='0'
   main.insertBefore(dest,old)
-  const film=!reduced.matches&&(theme||next===total)?makeFilm(dest,theme):null
+  const film=fullMotion&&(theme||next===total)?makeFilm(dest,theme):null
   if(!opening)main.classList.toggle('closed',next===0)
-  if(!reduced.matches)await animate(opening?980:next===total?1080:800,t=>{
+  if(light&&!reduced.matches && old.animate){
+    const fade=old.animate([{opacity:1},{opacity:0}],{duration:160,easing:'ease-out',fill:'forwards'})
+    await fade.finished?.catch(()=>{})
+  }
+  if(fullMotion)await animate(opening?980:next===total?1080:800,t=>{
     const u=smooth(t)
     pose(turn,u)
     if(u>.52){
